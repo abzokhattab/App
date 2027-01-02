@@ -6,6 +6,7 @@ import type {PersonalDetailsByLogin} from '@components/PersonalDetailsByLoginPro
 
 import useReportWithTransactionsAndViolations from '@hooks/useReportWithTransactionsAndViolations';
 
+import {clearSubmitToEmployerRequest} from '@libs/actions/clearSubmitToEmployerRequest';
 import {putOnHold} from '@libs/actions/IOU/Hold';
 import {
     addReportApprover,
@@ -5069,9 +5070,9 @@ describe('actions/IOU/ReportWorkflow', () => {
         });
 
         it.each([
-            {outcome: 'succeeds', shouldFail: false, expectedReportID: '716146'},
-            {outcome: 'fails', shouldFail: true, expectedReportID: undefined},
-        ])('asks for the submit-to picker only when the retraction succeeds: $outcome', async ({shouldFail, expectedReportID}) => {
+            {outcome: 'succeeds', shouldFail: false, expectedPendingAction: undefined},
+            {outcome: 'fails', shouldFail: true, expectedPendingAction: CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD},
+        ])('requests the submit-to picker with a retraction that is only confirmed when it succeeds: $outcome', async ({shouldFail, expectedPendingAction}) => {
             // Requests that other tests leave in the queue would keep this one from being sent
             resetQueue();
 
@@ -5099,13 +5100,53 @@ describe('actions/IOU/ReportWorkflow', () => {
             });
             await waitForBatchedUpdates();
 
-            // Then nothing is requested before the server answers, since the retraction could still fail
-            expect(await getOnyxValue(ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REPORT_ID)).toBeUndefined();
+            // Then the request exists before the server answers, so the user can still cancel it, and points at a retraction that is still pending
+            const request = await getOnyxValue(ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REQUEST);
+            expect(request?.reportID).toBe(expenseReport.reportID);
+            const getRetractAction = async () =>
+                Object.values((await getOnyxValue(`${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${expenseReport.reportID}`)) ?? {}).find(
+                    (action) => action.reportActionID === request?.retractActionID,
+                );
+            expect((await getRetractAction())?.pendingAction).toBe(CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD);
 
-            // Then the picker is requested only if the server confirmed that the report is open again
+            // Then the retraction stops being pending only if the server confirmed it, since the report isn't open again otherwise
             await mockFetch.resume?.();
             await waitForBatchedUpdates();
-            expect(await getOnyxValue(ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REPORT_ID)).toBe(expectedReportID);
+            const retractAction = await getRetractAction();
+            expect(retractAction?.actionName).toBe(CONST.REPORT.ACTIONS.TYPE.RETRACTED);
+            expect(retractAction?.pendingAction).toBe(expectedPendingAction);
+        });
+
+        it('does not restore a canceled submit-to picker request when the retraction succeeds', async () => {
+            // Requests that other tests leave in the queue would keep this one from being sent
+            resetQueue();
+
+            // Given a retraction that is waiting for the server with the picker requested
+            const expenseReport: Report = {...createRandomReport(1, undefined), reportID: '716146', type: CONST.REPORT.TYPE.EXPENSE};
+            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${expenseReport.reportID}`, expenseReport);
+            mockFetch.pause?.();
+            retractReport({
+                expenseReport,
+                chatReport: undefined,
+                policy: createRandomPolicy(1, CONST.POLICY.TYPE.SUBMIT),
+                currentUserAccountID: RORY_ACCOUNT_ID,
+                currentUserEmail: RORY_EMAIL,
+                hasViolations: false,
+                isASAPSubmitBetaEnabled: false,
+                delegateAccountID: undefined,
+                isTrackIntentUser: false,
+                rules: undefined,
+                shouldOpenSubmitToPicker: true,
+            });
+            await waitForBatchedUpdates();
+
+            // When the user opens the picker themselves, which cancels the request, and the server answers afterwards
+            await clearSubmitToEmployerRequest();
+            await mockFetch.resume?.();
+            await waitForBatchedUpdates();
+
+            // Then the picker the user has already dealt with isn't requested again
+            expect(await getOnyxValue(ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REQUEST)).toBeUndefined();
         });
 
         it('should restore the chat report iouReportID', async () => {

@@ -260,6 +260,7 @@ import type ShareTempFile from './ShareTempFile';
 import type SidePanel from './SidePanel';
 import type {InsightsScope, SidePanelContext} from './SidePanel';
 import type StripeCustomerID from './StripeCustomerID';
+import type SubmitToEmployerRequest from './SubmitToEmployerRequest';
 import type SuggestedAgent from './SuggestedAgent';
 import type SuggestedAgentRule from './SuggestedAgentRule';
 import type SupportalPermissionDenied from './SupportalPermissionDenied';
@@ -609,6 +610,7 @@ export type {
     BillingReceiptDetails,
     ExportTemplate,
     HomeTodoReview,
+    SubmitToEmployerRequest,
     HomeTodoSearchKey,
     HybridApp,
     AppReview,

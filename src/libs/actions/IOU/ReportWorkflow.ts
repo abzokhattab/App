@@ -813,7 +813,10 @@ function retractReport({
         },
     };
 
-    const optimisticData: Array<OnyxUpdate<typeof ONYXKEYS.COLLECTION.REPORT | typeof ONYXKEYS.COLLECTION.REPORT_ACTIONS>> = [optimisticIOUReportData, optimisticReportActionsData];
+    const optimisticData: Array<OnyxUpdate<typeof ONYXKEYS.COLLECTION.REPORT | typeof ONYXKEYS.COLLECTION.REPORT_ACTIONS | typeof ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REQUEST>> = [
+        optimisticIOUReportData,
+        optimisticReportActionsData,
+    ];
 
     if (chatReport) {
         optimisticData.push({
@@ -826,7 +829,7 @@ function retractReport({
         });
     }
 
-    const successData: Array<OnyxUpdate<typeof ONYXKEYS.COLLECTION.REPORT_ACTIONS | typeof ONYXKEYS.COLLECTION.REPORT | typeof ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REPORT_ID>> = [
+    const successData: Array<OnyxUpdate<typeof ONYXKEYS.COLLECTION.REPORT_ACTIONS | typeof ONYXKEYS.COLLECTION.REPORT>> = [
         {
             onyxMethod: Onyx.METHOD.MERGE,
             key: `${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${expenseReport.reportID}`,
@@ -898,11 +901,13 @@ function retractReport({
         });
     }
 
+    // Saved with the choice and not with the server's answer, so that the user can still cancel it while they wait, and so
+    // that it stays in the tab they chose it in. Another tab may be the one that handles the answer.
     if (shouldOpenSubmitToPicker) {
-        successData.push({
+        optimisticData.push({
             onyxMethod: Onyx.METHOD.SET,
-            key: ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REPORT_ID,
-            value: expenseReport.reportID,
+            key: ONYXKEYS.RAM_ONLY_SUBMIT_TO_EMPLOYER_REQUEST,
+            value: {reportID: expenseReport.reportID, retractActionID: optimisticRetractReportAction.reportActionID},
         });
     }
 

@@ -419,7 +419,7 @@ function MoneyReportHeaderSecondaryActionsInner({reportID, primaryAction, isRepo
         },
     });
 
-    useSubmitToEmployerAfterRetract({report: moneyRequestReport, onRetracted: openSubmitToPicker});
+    useSubmitToEmployerAfterRetract({report: moneyRequestReport, isDisabled, onRetracted: openSubmitToPicker});
 
     const {
         actions: expenseActions,
